@@ -48,6 +48,7 @@ public class ConsumidorCatalogo {
 
     @KafkaListener(
             id = "catalogo-renombrada",
+            groupId = "${spring.kafka.consumer.group-id}",
             topics = "${mesatech.kafka.topico.renombrada}",
             concurrency = "${mesatech.kafka.concurrencia}")
     public void escucharRenombrada(ConsumerRecord<String, String> registro) {

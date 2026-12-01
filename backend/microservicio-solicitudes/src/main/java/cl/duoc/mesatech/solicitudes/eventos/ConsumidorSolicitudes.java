@@ -49,6 +49,7 @@ public class ConsumidorSolicitudes {
 
     @KafkaListener(
             id = "solicitudes-creadas",
+            groupId = "${spring.kafka.consumer.group-id}",
             topics = "${mesatech.kafka.topico.creadas}",
             concurrency = "${mesatech.kafka.concurrencia}")
     public void escucharCreadas(ConsumerRecord<String, String> registro) {
@@ -60,6 +61,7 @@ public class ConsumidorSolicitudes {
 
     @KafkaListener(
             id = "solicitudes-estado",
+            groupId = "${spring.kafka.consumer.group-id}",
             topics = "${mesatech.kafka.topico.estado}",
             concurrency = "${mesatech.kafka.concurrencia}")
     public void escucharEstado(ConsumerRecord<String, String> registro) {
