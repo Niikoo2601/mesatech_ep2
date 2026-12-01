@@ -6,6 +6,9 @@ import cl.duoc.mesatech.solicitudes.model.Solicitud;
 import cl.duoc.mesatech.solicitudes.repository.SolicitudRepositorio;
 import cl.duoc.mesatech.solicitudes.model.EstadoSolicitud;
 import org.springframework.stereotype.Service;
+import cl.duoc.mesatech.solicitudes.eventos.EstadoCambiadoEvento;
+import cl.duoc.mesatech.solicitudes.eventos.PublicadorEventos;
+import cl.duoc.mesatech.solicitudes.eventos.SolicitudCreadaEvento;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,20 +18,22 @@ public class SolicitudServicio {
 
     private final SolicitudRepositorio solicitudRepositorio;
     private final CategoriaRecibidaServicio categoriaRecibidaServicio;
+    private final PublicadorEventos publicadorEventos;
 
     public SolicitudServicio(
             SolicitudRepositorio solicitudRepositorio,
-            CategoriaRecibidaServicio categoriaRecibidaServicio) {
+            CategoriaRecibidaServicio categoriaRecibidaServicio,
+            PublicadorEventos publicadorEventos) {
         this.solicitudRepositorio = solicitudRepositorio;
         this.categoriaRecibidaServicio = categoriaRecibidaServicio;
+        this.publicadorEventos = publicadorEventos;
     }
 
     public Solicitud crearSolicitud(
             CrearSolicitudPeticion peticion,
             String usuario) {
 
-        // La categoría debe existir en la COPIA LOCAL (recibida por RabbitMQ).
-        // Nunca se consulta la base de datos de Catálogo.
+
         CategoriaRecibida categoria = categoriaRecibidaServicio
                 .buscar(peticion.getCategoriaId())
                 .orElseThrow(() -> new CategoriaNoDisponibleException(peticion.getCategoriaId()));
@@ -43,7 +48,9 @@ public class SolicitudServicio {
                 peticion.getPrioridad().trim());
         solicitud.setUsuario(usuario.trim());
 
-        return solicitudRepositorio.save(solicitud);
+        Solicitud guardada = solicitudRepositorio.save(solicitud);
+        publicadorEventos.publicarSolicitudCreada(SolicitudCreadaEvento.desde(guardada));
+        return guardada;
     }
 
     public List<Solicitud> listarSolicitudesDelUsuario(String usuario) {
@@ -69,12 +76,15 @@ public class SolicitudServicio {
             EstadoSolicitud nuevoEstado) {
 
         return solicitudRepositorio.findById(id).map(solicitud -> {
-            validarTransicion(
-                    solicitud.getEstado(),
-                    nuevoEstado);
+            EstadoSolicitud estadoAnterior = solicitud.getEstado();
+            validarTransicion(estadoAnterior, nuevoEstado);
 
             solicitud.setEstado(nuevoEstado);
-            return solicitudRepositorio.save(solicitud);
+            Solicitud guardada = solicitudRepositorio.save(solicitud);
+
+            publicadorEventos.publicarEstadoCambiado(EstadoCambiadoEvento.de(
+                    guardada.getId(), estadoAnterior.name(), nuevoEstado.name()));
+            return guardada;
         });
     }
 
