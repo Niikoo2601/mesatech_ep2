@@ -5,6 +5,9 @@ import cl.duoc.mesatech.catalogo.model.Prioridad;
 import cl.duoc.mesatech.catalogo.repository.PrioridadRepositorio;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import cl.duoc.mesatech.catalogo.eventos.PrioridadRenombradaEvento;
+import cl.duoc.mesatech.catalogo.eventos.PublicadorEventos;
+import java.util.Objects;
 
 import java.util.List;
 
@@ -13,6 +16,9 @@ public class PrioridadServicio {
 
     @Autowired
     private PrioridadRepositorio prioridadRepositorio;
+
+    @Autowired
+    private PublicadorEventos publicadorEventos;
 
     public List<Prioridad> obtenerTodas() {
         return prioridadRepositorio.findAll();
@@ -32,9 +38,16 @@ public class PrioridadServicio {
 
     public Prioridad actualizar(Long id, PrioridadDTO dto) {
         Prioridad prioridad = obtenerPorId(id);
+        String nombreAnterior = prioridad.getNombre();
+
         prioridad.setNombre(dto.getNombre());
         prioridad.setDescripcion(dto.getDescripcion());
-        return prioridadRepositorio.save(prioridad);
+        Prioridad guardada = prioridadRepositorio.save(prioridad);
+        if (!Objects.equals(nombreAnterior, guardada.getNombre())) {
+            publicadorEventos.publicarPrioridadRenombrada(
+                    PrioridadRenombradaEvento.de(guardada.getId(), nombreAnterior, guardada.getNombre()));
+        }
+        return guardada;
     }
 
     public void eliminar(Long id) {
