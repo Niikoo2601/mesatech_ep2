@@ -55,4 +55,37 @@ public class BitacoraOperacion {
     }
 
     /** Registro de un evento publicado por este servicio. */
-    public void publicacion(String nivel, String topico, Integer particion, Long
+    public void publicacion(String nivel, String topico, Integer particion, Long offset,
+                            String clave, String eventId, String resultado) {
+        Map<String, Object> linea = base(nivel);
+        linea.put("topico", topico);
+        linea.put("particion", particion);
+        linea.put("offset", offset);
+        linea.put("clave", clave);
+        linea.put("eventId", eventId);
+        linea.put("resultado", resultado);
+        escribir(linea);
+    }
+
+    private Map<String, Object> base(String nivel) {
+        Map<String, Object> linea = new LinkedHashMap<>();
+        linea.put("fecha", Instant.now().toString());
+        linea.put("nivel", nivel);
+        linea.put("servicio", servicio);
+        return linea;
+    }
+
+    private synchronized void escribir(Map<String, Object> linea) {
+        String json = jsonMapper.writeValueAsString(linea);
+        log.info(json);
+        try {
+            if (archivo.getParent() != null) {
+                Files.createDirectories(archivo.getParent());
+            }
+            Files.writeString(archivo, json + System.lineSeparator(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException error) {
+            log.warn("No se pudo escribir la bitacora {}: {}", archivo, error.getMessage());
+        }
+    }
+}
